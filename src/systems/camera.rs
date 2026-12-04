@@ -1,19 +1,35 @@
-use bevy::{prelude::*, input::mouse::AccumulatedMouseMotion};
-use crate::components::Player;
+use bevy::{prelude::*, window::{CursorGrabMode, CursorOptions, PrimaryWindow, WindowFocused}};
+use crate::{components::Player, events::GrabEvent};
 
 pub fn spawnCamera(mut commands: Commands)
 {
     commands.spawn((Camera3d::default(), Player));
 }
 
-pub fn playerLook(mut player: Single<&mut Transform, With<Player>>, mouseMotion: Res<AccumulatedMouseMotion>, time: Res<Time>)
+pub fn applyGrab(grab: On<GrabEvent>, mut cursorOptions: Single<&mut CursorOptions, With<PrimaryWindow>>)
 {
-    let dt: f32 = time.delta_secs();
-    let sensitivity: f32 = 0.1;
+    if **grab
+    {
+        cursorOptions.visible = false;
+        cursorOptions.grab_mode = CursorGrabMode::Locked;
+    }
+    else 
+    {
+        cursorOptions.visible = true;
+        cursorOptions.grab_mode = CursorGrabMode::None;    
+    }
+}
 
-    let (mut yaw, mut pitch, _) = player.rotation.to_euler(EulerRot::YXZ);
-    pitch -= mouseMotion.delta.y * dt * sensitivity;
-    yaw -= mouseMotion.delta.x * dt * sensitivity;
-    pitch = pitch.clamp(-1.57, 1.57);
-    player.rotation = Quat::from_euler(EulerRot::YXZ, yaw, pitch, 0.);
+pub fn focusEvents(mut messages: MessageReader<WindowFocused>, mut commands: Commands)
+{
+    if let Some(message) = messages.read().last()
+    {
+        commands.trigger(GrabEvent::new(message.focused));
+    }
+}
+
+pub fn toggleGrab(mut window: Single<&mut Window, With<PrimaryWindow>>, mut commands: Commands)
+{
+    window.focused = !window.focused;
+    commands.trigger(GrabEvent::new(window.focused));
 }
